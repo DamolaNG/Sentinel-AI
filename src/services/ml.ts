@@ -56,11 +56,10 @@ export class FraudModel {
     if (!this.isTrained) return 0.1;
     
     const input = FeatureEngineering.toArray(features);
-    const prediction = this.model.predict([input])[0];
-    
-    // Random Forest in this lib returns the class label. 
-    // We can approximate probability by looking at the trees if the lib supported it, 
-    // but here we'll just return the class with a bit of noise for "score" feel.
-    return prediction === 1 ? 0.85 + Math.random() * 0.1 : 0.05 + Math.random() * 0.1;
+    // Fraction of trees in the forest that vote for the fraud class (label 1).
+    // This is a real, deterministic score in [0, 1], so the same transaction
+    // always gets the same risk score and borderline cases land in the middle.
+    const [fraudProbability] = this.model.predictProbability([input], 1);
+    return fraudProbability;
   }
 }
