@@ -1,4 +1,4 @@
-import { Transaction, Anomaly } from '../types';
+import { Transaction, Anomaly, TransactionStatus } from '../types';
 
 export const detectAnomalies = (transaction: Transaction, history: Transaction[]): Anomaly[] => {
   const anomalies: Anomaly[] = [];
@@ -60,4 +60,15 @@ export const calculateRiskScore = (anomalies: Anomaly[]): number => {
   }, 'low' as Anomaly['severity']);
 
   return severityWeights[maxSeverity] + (anomalies.length * 2);
+};
+
+/**
+ * Decides a transaction's status from the rule-based anomalies and the ML risk score.
+ * Critical rule hits or a very high model score block the transaction; any other
+ * anomaly, or a high score (the dashboard's red band, above 70), flags it for review.
+ */
+export const deriveStatus = (anomalies: Anomaly[], riskScore: number): TransactionStatus => {
+  if (anomalies.some(a => a.severity === 'critical') || riskScore >= 90) return 'blocked';
+  if (anomalies.length > 0 || riskScore > 70) return 'flagged';
+  return 'completed';
 };

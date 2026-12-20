@@ -2,7 +2,7 @@ import EventEmitter from 'eventemitter3';
 import { Transaction, Anomaly } from '../types';
 import { FeatureEngineering } from './features';
 import { FraudModel } from './ml';
-import { detectAnomalies } from './detector';
+import { detectAnomalies, deriveStatus } from './detector';
 
 export class DataPipeline extends EventEmitter {
   private history: Map<string, Transaction[]> = new Map();
@@ -32,6 +32,7 @@ export class DataPipeline extends EventEmitter {
 
     // 3. Rule-based Anomaly Detection (Heuristics)
     const anomalies = detectAnomalies(transaction, userHistory);
+    transaction.status = deriveStatus(anomalies, transaction.riskScore);
 
     // 4. Update History (State Management)
     userHistory.unshift(transaction);
