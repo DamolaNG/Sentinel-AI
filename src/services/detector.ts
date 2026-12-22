@@ -1,16 +1,30 @@
 import { Transaction, Anomaly, TransactionStatus } from '../types';
 
+// Approximate USD value of one unit of each simulated currency. Thresholds below are
+// in USD, so amounts are converted first; otherwise a 5,000 JPY (~$33) payment would
+// be treated like $5,000 and blocked as critical.
+const USD_PER_UNIT: Record<string, number> = {
+  USD: 1,
+  EUR: 1.08,
+  GBP: 1.27,
+  JPY: 0.0067
+};
+
+export const toUsd = (amount: number, currency: string): number =>
+  amount * (USD_PER_UNIT[currency] ?? 1);
+
 export const detectAnomalies = (transaction: Transaction, history: Transaction[]): Anomaly[] => {
   const anomalies: Anomaly[] = [];
 
-  // 1. High Amount Check
-  if (transaction.amount > 1000) {
+  // 1. High Amount Check (thresholds in USD)
+  const amountUsd = toUsd(transaction.amount, transaction.currency);
+  if (amountUsd > 1000) {
     anomalies.push({
       id: `anom_${Math.random().toString(36).substring(2, 9)}`,
       transactionId: transaction.id,
       type: 'high_amount',
-      severity: transaction.amount > 4000 ? 'critical' : 'high',
-      description: `Transaction amount $${transaction.amount} exceeds normal threshold.`,
+      severity: amountUsd > 4000 ? 'critical' : 'high',
+      description: `Transaction amount ${transaction.amount} ${transaction.currency} (~$${Math.round(amountUsd)}) exceeds normal threshold.`,
       timestamp: Date.now()
     });
   }
