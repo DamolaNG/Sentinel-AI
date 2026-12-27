@@ -1,5 +1,6 @@
 import { Transaction, FeatureVector } from '../types';
 import * as ss from 'simple-statistics';
+import { toUsd } from './detector';
 
 export class FeatureEngineering {
   static extractFeatures(transaction: Transaction, history: Transaction[]): FeatureVector {
@@ -9,9 +10,11 @@ export class FeatureEngineering {
     const tenMinsAgo = Date.now() - 10 * 60 * 1000;
     const frequency = userHistory.filter(tx => tx.timestamp > tenMinsAgo).length;
 
-    // 2. Average Amount
-    const amounts = userHistory.map(tx => tx.amount);
-    const avgAmount = amounts.length > 0 ? ss.mean(amounts) : transaction.amount;
+    // 2. Average Amount (in USD, so mixed-currency history is comparable and the
+    // model sees the same scale it was trained on)
+    const amountUsd = toUsd(transaction.amount, transaction.currency);
+    const amounts = userHistory.map(tx => toUsd(tx.amount, tx.currency));
+    const avgAmount = amounts.length > 0 ? ss.mean(amounts) : amountUsd;
 
     // 3. Time Since Last Transaction
     const lastTx = userHistory.length > 0 ? userHistory[0] : null; // History is usually sorted desc
@@ -19,13 +22,13 @@ export class FeatureEngineering {
 
     // 4. Amount Deviation (Z-Score approximation)
     const stdDev = amounts.length > 1 ? ss.standardDeviation(amounts) : 10;
-    const amountDeviation = Math.abs(transaction.amount - avgAmount) / (stdDev || 1);
+    const amountDeviation = Math.abs(amountUsd - avgAmount) / (stdDev || 1);
 
     // 5. Location Change (Sequential Pattern)
     const locationChange = lastTx && lastTx.location !== transaction.location ? 1 : 0;
 
     return {
-      amount: transaction.amount,
+      amount: amountUsd,
       transactionFrequency: frequency,
       avgAmount,
       timeSinceLast,
