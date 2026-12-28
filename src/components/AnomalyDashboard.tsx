@@ -19,6 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Transaction, Anomaly, DashboardStats, FeatureVector } from '../types';
 import { cn } from '@/lib/utils';
+import { toUsd } from '../services/detector';
 import { GoogleGenAI } from "@google/genai";
 
 const AnomalyDashboard: React.FC = () => {
@@ -79,13 +80,15 @@ const AnomalyDashboard: React.FC = () => {
   }, [isLive]);
 
   const stats: DashboardStats = useMemo(() => {
-    const volume = transactions.reduce((sum, tx) => sum + tx.amount, 0);
+    // Amounts arrive in mixed currencies (USD, EUR, GBP, JPY); convert before summing
+    // so the card, which is shown in dollars, does not count 5,000 JPY as $5,000.
+    const volume = transactions.reduce((sum, tx) => sum + toUsd(tx.amount, tx.currency), 0);
     const avgRisk = transactions.length > 0 
       ? transactions.reduce((sum, tx) => sum + tx.riskScore, 0) / transactions.length 
       : 0;
     
     return {
-      totalVolume: volume,
+      totalVolume: Math.round(volume),
       transactionCount: transactions.length,
       anomalyCount: anomalies.length,
       averageRiskScore: Math.round(avgRisk),
@@ -96,7 +99,7 @@ const AnomalyDashboard: React.FC = () => {
   const chartData = useMemo(() => {
     return transactions.slice().reverse().map(tx => ({
       time: new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      amount: tx.amount,
+      amount: Math.round(toUsd(tx.amount, tx.currency)),
       risk: tx.riskScore
     }));
   }, [transactions]);
